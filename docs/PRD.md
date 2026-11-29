@@ -1,7 +1,7 @@
 # Embalo — PRD do MVP
 
-> Versão 1 · 29/11/2026 · Fonte: [`decisoes-grill-me.md`](decisoes-grill-me.md).
-> Tudo o que está aqui deriva das decisões registradas nesse documento. Pontos que **não** estavam decididos e foram propostos neste PRD estão marcados como **(proposta)** e listados em [Questões em aberto](#questões-em-aberto).
+> Versão 1.1 · 29/11/2026 · Fonte: [`decisoes-grill-me.md`](decisoes-grill-me.md).
+> Tudo o que está aqui deriva das decisões registradas nesse documento. Os pontos que o grill-me não tinha decidido foram propostos na versão 1 e confirmados em 29/11/2026 — ver [Decisões complementares](#decisões-complementares).
 
 ## Problema
 
@@ -30,7 +30,7 @@ O problema 3 fica fora do MVP; o MVP mostra só um indicador simples (minutos es
 
 ### Primeiro acesso e conta
 
-1. Como usuário novo, quero criar conta com e-mail ou Google, para meus dados ficarem salvos na nuvem.
+1. Como usuário novo, quero criar conta com e-mail ou Google logo no primeiro acesso, para meus dados ficarem salvos na nuvem desde o início.
 2. Como usuário, quero continuar logado entre aberturas do app, para não precisar entrar toda vez.
 3. Como usuário novo, depois de entrar quero ser levado a criar minha primeira trilha, para chegar logo ao "Começar".
 4. Como usuário novo, quero definir minha meta semanal de dias (ex.: 5 dias/semana), para o app saber o que é uma semana boa para mim.
@@ -55,7 +55,7 @@ O problema 3 fica fora do MVP; o MVP mostra só um indicador simples (minutos es
 
 18. Como usuário, ao abrir o app quero ver a trilha do dia e o próximo item não concluído, para não ter que decidir o que estudar.
 19. Como usuário, quero que o botão principal seja **"Começar"**, para iniciar a sessão com um toque.
-20. Como usuário com mais de uma trilha ativa, quero poder escolher outra trilha hoje por uma opção secundária, sem atrapalhar o caminho de um toque **(proposta)**.
+20. Como usuário com mais de uma trilha ativa, quero poder escolher outra trilha hoje por uma opção secundária, sem atrapalhar o caminho de um toque.
 21. Como usuário, quero ver quantos dias já estudei nesta semana em relação à minha meta (ex.: 3 de 5), para saber como está a semana.
 22. Como usuário, quero ver minha sequência de semanas que bateram a meta, para sentir constância.
 23. Como usuário, quero ver os minutos estudados na semana, como indicador simples de esforço.
@@ -112,6 +112,7 @@ O problema 3 fica fora do MVP; o MVP mostra só um indicador simples (minutos es
 - Android primeiro; Expo SDK 58 + React Native + TypeScript + Expo Router (rotas em `src/app/`, resto em `src/`). Pacote `com.zardakus.embalo`.
 - Somente pt-BR.
 - Supabase: Auth (e-mail + Google), Postgres, RLS por usuário. Chaves em `.env.local`.
+- **Login obrigatório no primeiro acesso:** o app só é usado depois de entrar, o que exige internet uma única vez. Depois disso, a sessão do Supabase fica persistida e o núcleo funciona offline. Não há uso anônimo nem migração de dados locais para uma conta.
 - Sem servidor de push: todos os lembretes e avisos de sessão são **notificações locais**.
 - Bibliotecas nativas usadas (`expo-sqlite`, `expo-notifications` etc.) exigem **development build**, não Expo Go. Antes de cada uso, conferir a API na documentação da versão 58.
 
@@ -119,20 +120,20 @@ O problema 3 fica fora do MVP; o MVP mostra só um indicador simples (minutos es
 - **Dia de estudo:** vai das 4h00 de um dia às 3h59 do dia seguinte, no fuso do aparelho. Uma sessão pertence ao dia em que **começou**.
 - **Sessão válida:** duração ≥ 5 min.
 - **Dia estudado:** dia com ao menos uma sessão válida, em qualquer trilha.
-- **Semana:** começa na segunda-feira às 4h **(proposta)**.
+- **Semana:** começa na segunda-feira às 4h.
 - **Semana batida:** dias estudados ≥ meta semanal de dias vigente naquela semana.
 - **Sequência de semanas:** número de semanas batidas consecutivas até a última semana fechada, +1 se a semana atual já estiver batida. A semana em andamento nunca quebra a sequência.
 - **Percentual 7 dias:** dias estudados entre os últimos 7 dias de estudo (incluindo hoje) ÷ 7.
 - **Modo de volta:** ativo quando o dia de estudo anterior não teve sessão válida e o usuário já tem ao menos uma sessão válida no histórico. Some ao registrar a primeira sessão válida do dia.
 - **Cronômetro:** grava o instante de início; o tempo decorrido é sempre `agora − início`. Nada roda em segundo plano.
 - **Meta suave atingida:** notificação local agendada para `início + meta` ao iniciar a sessão, cancelada ao encerrar. Com o app aberto, aviso dentro da tela.
-- **Corte de 90 min:** cada interação na tela da sessão registra `última interação` e reagenda uma notificação local para `última interação + 90 min` perguntando "Ainda estudando?". Se o usuário responder "sim", o prazo recomeça. Se responder "não", ou abrir o app depois do prazo sem confirmar, a sessão é encerrada com **fim = última interação** **(proposta)**, para não contar os 90 min ociosos.
+- **Corte de 90 min:** cada interação na tela da sessão registra `última interação` e reagenda uma notificação local para `última interação + 90 min` perguntando "Ainda estudando?". Se o usuário responder "sim", o prazo recomeça. Se responder "não", ou abrir o app depois do prazo sem confirmar, a sessão é encerrada com **fim = última interação**, para não contar os 90 min ociosos.
 - **Conclusão de item:** fica registrada na própria sessão (`concluiu_item`). Um item está concluído se alguma sessão o concluiu ou se o usuário o marcou manualmente. Isso deixa a conclusão funcionar offline sem conflito.
 - **Lembrete do dia:** um por dia no horário configurado, mais "última chance" opcional. Ao registrar a primeira sessão válida do dia, cancela os dois do dia. Reagendamento ao abrir o app e ao encerrar sessão, cobrindo os próximos dias.
 - **Acesso gratuito:** 1 trilha **ativa**. Arquivadas não contam. O acesso vitalício libera trilhas ilimitadas. O núcleo (começar, sessão, consistência, modo de volta, lembretes) nunca é bloqueado.
 
-### Trilha do dia **(proposta)**
-Entre as trilhas ativas com item pendente, escolher a de maior **déficit semanal** (frequência − dias com sessão nela nesta semana). Empate: a estudada há mais tempo. Depois, a criada primeiro. Com uma única trilha ativa (caso gratuito), é sempre ela. O próximo item é o primeiro não concluído na ordem da trilha.
+### Trilha do dia
+Entre as trilhas ativas com item pendente, escolher a de maior **déficit semanal** (frequência − dias com sessão nela nesta semana). Empate: a estudada há mais tempo. Depois, a criada primeiro. Com uma única trilha ativa (caso gratuito), é sempre ela. Com mais de uma, a tela inicial oferece um link discreto "Estudar outra trilha" abaixo do "Começar"; a escolha vale só para aquela sessão. O próximo item é o primeiro não concluído na ordem da trilha.
 
 ### Módulos
 Módulos de regra pura (sem I/O, fáceis de testar) separados dos de infraestrutura:
@@ -176,7 +177,7 @@ O MVP **não** integra pagamento. O campo `entitlement` existe e o limite de tri
 - **Testados com unidade (prioridade máxima):** `dia-de-estudo`, `consistencia`, `plano-do-dia`, `importar-itens`, as regras de `sessao` e o limite de `acesso`. São o coração do produto e são funções puras.
 - **Casos obrigatórios:** sessão às 3h59 e às 4h00; sessão de 4min59s e de 5min; semana em andamento sem quebrar a sequência; mudança de meta no meio do histórico; modo de volta no primeiro uso (não deve ativar) e depois de falta; empate na escolha da trilha do dia; texto colado com linhas vazias, espaços e quebras `\r\n`.
 - **Sincronização:** testar que reenviar a mesma sessão não duplica (idempotência) e que sessões offline sobem quando a rede volta, com o cliente Supabase simulado.
-- **Ferramenta:** `jest-expo` (preset oficial do Expo), instalado com `npx expo install` na primeira issue que trouxer regra testável **(proposta)**.
+- **Ferramenta:** `jest-expo` (preset oficial do Expo), instalado com `npx expo install` na primeira issue que trouxer regra testável.
 - **Manual em aparelho Android (development build):** ação da notificação iniciando a sessão, cronômetro correto após o sistema matar o app, cancelamento do lembrete depois de estudar, fluxo offline completo em modo avião.
 - Antes de fechar cada issue: `npx expo lint` e `npm run typecheck`.
 
@@ -190,19 +191,19 @@ O MVP **não** integra pagamento. O campo `entitlement` existe e o limite de tri
 - Backend próprio (.NET ou outro); servidor de push.
 - Integração de pagamento (RevenueCat/Play Billing) — prevista só no modelo de dados.
 - Cronômetro regressivo, Pomodoro, planejamento semanal detalhado por horário.
-- Edição de trilhas offline **(proposta)**: no MVP, criar/editar trilhas e itens exige conexão; só a sessão e a conclusão de item funcionam offline.
+- Edição de trilhas offline: no MVP, criar/editar trilhas e itens exige conexão; só a sessão e a conclusão de item funcionam offline.
 
-## Questões em aberto
+## Decisões complementares
 
-Propostas deste PRD que ainda precisam de confirmação:
+Propostas da versão 1 deste PRD, confirmadas em 29/11/2026:
 
-1. **Início da semana:** segunda-feira às 4h?
-2. **Algoritmo da trilha do dia:** maior déficit semanal, depois a estudada há mais tempo?
-3. **Trocar a trilha do dia:** opção secundária na tela inicial, sem afetar o caminho de um toque?
-4. **Corte de 90 min:** a sessão registrada termina na última interação?
-5. **Edição de trilhas offline:** fora do MVP (exige conexão)?
-6. **Primeiro acesso:** exigir login antes de qualquer uso (precisa de internet uma vez) ou permitir uso local e pedir conta depois?
-7. **Ferramenta de teste:** `jest-expo`?
+1. **Início da semana:** segunda-feira às 4h.
+2. **Trilha do dia:** a de maior déficit semanal; empate pela estudada há mais tempo, depois pela criada primeiro.
+3. **Trocar a trilha do dia:** sim, por uma opção secundária na tela inicial; o caminho de um toque não muda.
+4. **Corte de 90 min:** a sessão registrada termina na última interação.
+5. **Trilhas offline:** criar e editar trilhas e itens exige conexão no MVP; offline o app mostra a cópia em cache.
+6. **Primeiro acesso:** login obrigatório antes de qualquer uso.
+7. **Testes:** `jest-expo`.
 
 ## Notas
 

@@ -63,6 +63,16 @@
 - **Fronteira grátis × pago (decidido em 29/11/2026):** grátis = 1 trilha ativa + núcleo completo (começar, lembretes, consistência, modo de volta); vitalício = trilhas ilimitadas e, no futuro, progresso detalhado/histórico completo. O núcleo de aderência nunca fica atrás do pagamento.
 - Cuidado: receita única × custo recorrente — evitar funcionalidades com custo por uso (ex.: IA) no vitalício sem limite.
 
+## Decisões complementares (29/11/2026, durante o PRD)
+
+- Semana começa na **segunda-feira às 4h**.
+- **Trilha do dia:** a de maior déficit semanal (frequência − dias estudados nela na semana); empate pela estudada há mais tempo.
+- Trocar a trilha do dia: **opção secundária** na tela inicial, sem afetar o caminho de um toque.
+- **Corte de 90 min:** a sessão termina na última interação.
+- Criar/editar trilhas e itens **exige conexão** no MVP (sessão e conclusão de item continuam offline).
+- **Login obrigatório** no primeiro acesso.
+- Testes unitários com **`jest-expo`**.
+
 ## Fora do MVP
 
 - Progresso por conteúdo (ex.: % do livro), lembrete adaptativo, IA, iOS, inglês, backend próprio em .NET.
