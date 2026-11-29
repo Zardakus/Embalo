@@ -1,3 +1,4 @@
+import { Link } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
 export default function Index() {
@@ -5,6 +6,9 @@ export default function Index() {
     <View style={styles.container}>
       <Text style={styles.title}>Embalo</Text>
       <Text>Comece com 5 minutos.</Text>
+      <Link href="/trilhas" style={styles.link}>
+        Minhas trilhas
+      </Link>
     </View>
   );
 }
@@ -19,5 +23,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: "700",
+  },
+  link: {
+    marginTop: 16,
+    fontSize: 16,
+    color: "#208AEF",
   },
 });

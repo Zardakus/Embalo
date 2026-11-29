@@ -1,5 +1,32 @@
 import { Stack } from "expo-router";
+import { SQLiteProvider } from "expo-sqlite";
+import { Suspense } from "react";
+import { ActivityIndicator, View } from "react-native";
+
+import { migrarSeNecessario } from "@/db/migracoes";
+
+function Carregando() {
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+      <ActivityIndicator size="large" />
+    </View>
+  );
+}
 
 export default function RootLayout() {
-  return <Stack />;
+  return (
+    <Suspense fallback={<Carregando />}>
+      <SQLiteProvider
+        databaseName="embalo.db"
+        onInit={migrarSeNecessario}
+        useSuspense
+      >
+        <Stack>
+          <Stack.Screen name="index" options={{ title: "Embalo" }} />
+          <Stack.Screen name="trilhas/index" options={{ title: "Minhas trilhas" }} />
+          <Stack.Screen name="trilhas/nova" options={{ title: "Nova trilha" }} />
+        </Stack>
+      </SQLiteProvider>
+    </Suspense>
+  );
 }
