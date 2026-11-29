@@ -60,7 +60,7 @@
 ## Monetização (pós-MVP, mas prevista no modelo de dados)
 
 - **Acesso vitalício** via Google Play Billing (produto não consumível), integrado pelo **RevenueCat**; o Supabase guarda apenas o *entitlement* do usuário.
-- **Pendente:** fronteira grátis × pago. Proposta: grátis = 1 trilha ativa + núcleo completo (começar, lembretes, consistência, modo de volta); vitalício = trilhas ilimitadas e, no futuro, progresso detalhado/histórico completo. O núcleo de aderência nunca fica atrás do pagamento.
+- **Fronteira grátis × pago (decidido em 29/11/2026):** grátis = 1 trilha ativa + núcleo completo (começar, lembretes, consistência, modo de volta); vitalício = trilhas ilimitadas e, no futuro, progresso detalhado/histórico completo. O núcleo de aderência nunca fica atrás do pagamento.
 - Cuidado: receita única × custo recorrente — evitar funcionalidades com custo por uso (ex.: IA) no vitalício sem limite.
 
 ## Fora do MVP
@@ -69,6 +69,6 @@
 
 ## Pendências
 
-- [ ] Confirmar a fronteira grátis × pago.
-- [ ] Definir o `android.package` (ex.: `com.zardakus.embalo`) antes do primeiro build na Play Store — não pode ser alterado depois de publicado.
+- [x] Confirmar a fronteira grátis × pago → 1 trilha ativa grátis; vitalício libera trilhas ilimitadas.
+- [x] Definir o `android.package` → `com.zardakus.embalo` (já no `app.json`; não pode ser alterado depois de publicado).
 - [ ] Nome "Embalo" é nome de projeto: verificar INPI, domínio e Play Store antes de publicar.
