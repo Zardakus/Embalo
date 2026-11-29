@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const VERSAO_ATUAL = 1;
+const VERSAO_ATUAL = 2;
 
 /**
  * Cria ou atualiza o banco local. Usado como `onInit` do `SQLiteProvider`.
@@ -38,6 +38,23 @@ export async function migrarSeNecessario(db: SQLiteDatabase): Promise<void> {
       CREATE INDEX itens_trilha_posicao ON itens (trilha_id, posicao);
     `);
     versao = 1;
+  }
+
+  if (versao === 1) {
+    await db.execAsync(`
+      CREATE TABLE sessoes (
+        id TEXT PRIMARY KEY NOT NULL,
+        trilha_id TEXT NOT NULL REFERENCES trilhas (id),
+        item_id TEXT REFERENCES itens (id) ON DELETE SET NULL,
+        inicio TEXT NOT NULL,
+        fim TEXT,
+        duracao_seg INTEGER,
+        concluiu_item INTEGER NOT NULL DEFAULT 0,
+        criada_em TEXT NOT NULL
+      );
+      CREATE INDEX sessoes_item ON sessoes (item_id);
+    `);
+    versao = 2;
   }
 
   await db.execAsync(`PRAGMA user_version = ${VERSAO_ATUAL}`);
