@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="index" options={{ title: "Embalo" }} />
           <Stack.Screen name="sessao" options={{ title: "Sessão" }} />
+          <Stack.Screen name="escolher-trilha" options={{ title: "Estudar outra trilha" }} />
           <Stack.Screen name="ajustes" options={{ title: "Ajustes" }} />
           <Stack.Screen name="trilhas/index" options={{ title: "Minhas trilhas" }} />
           <Stack.Screen name="trilhas/nova" options={{ title: "Nova trilha" }} />

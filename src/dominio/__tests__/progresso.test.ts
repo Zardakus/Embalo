@@ -1,6 +1,5 @@
 import {
   contarConcluidos,
-  escolherProximoEstudo,
   itemConcluido,
   ordenarPorCriacao,
   type ItemParaPlano,
@@ -11,6 +10,7 @@ const trilha = (id: string, criadaEm: string): TrilhaParaPlano => ({
   id,
   nome: `Trilha ${id}`,
   criadaEm,
+  frequenciaSemanal: 3,
 });
 
 const item = (
@@ -34,39 +34,6 @@ describe("itemConcluido", () => {
 
   it("marcação manual como não concluído prevalece sobre as sessões", () => {
     expect(itemConcluido(item("a", "t", 0, false), new Set(["a"]))).toBe(false);
-  });
-});
-
-describe("escolherProximoEstudo", () => {
-  const ingles = trilha("ingles", "2026-11-01T00:00:00.000Z");
-  const pos = trilha("pos", "2026-11-10T00:00:00.000Z");
-
-  it("pega o primeiro item não concluído pela posição", () => {
-    const itens = [item("i2", "ingles", 1), item("i1", "ingles", 0)];
-    expect(escolherProximoEstudo([ingles], itens, nenhum)?.item.id).toBe("i1");
-  });
-
-  it("pula itens concluídos", () => {
-    const itens = [item("i1", "ingles", 0), item("i2", "ingles", 1)];
-    expect(escolherProximoEstudo([ingles], itens, new Set(["i1"]))?.item.id).toBe("i2");
-  });
-
-  it("escolhe a trilha criada primeiro, independentemente da ordem recebida", () => {
-    const itens = [item("p1", "pos", 0), item("i1", "ingles", 0)];
-    const proximo = escolherProximoEstudo([pos, ingles], itens, nenhum);
-    expect(proximo?.trilha.id).toBe("ingles");
-    expect(proximo?.item.id).toBe("i1");
-  });
-
-  it("pula a trilha sem item pendente", () => {
-    const itens = [item("i1", "ingles", 0, true), item("p1", "pos", 0)];
-    expect(escolherProximoEstudo([ingles, pos], itens, nenhum)?.trilha.id).toBe("pos");
-  });
-
-  it("devolve null quando nada está pendente", () => {
-    const itens = [item("i1", "ingles", 0)];
-    expect(escolherProximoEstudo([ingles], itens, new Set(["i1"]))).toBeNull();
-    expect(escolherProximoEstudo([], [], nenhum)).toBeNull();
   });
 });
 
