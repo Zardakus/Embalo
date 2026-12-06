@@ -6,13 +6,14 @@ jest.mock("expo-crypto", () => ({ randomUUID: () => "sessao-nova" }));
 
 type Chamada = { sql: string; params: Record<string, unknown> };
 
-function bancoFalso(sessaoAberta: { id: string } | null = null) {
+function bancoFalso(sessaoAberta: { id: string } | null = null, linhasAlteradas = 1) {
   const escritas: Chamada[] = [];
   const db = {
     getFirstAsync: async () => sessaoAberta,
+    withTransactionAsync: async (tarefa: () => Promise<void>) => tarefa(),
     runAsync: async (sql: string, params: Record<string, unknown>) => {
       escritas.push({ sql, params });
-      return { lastInsertRowId: escritas.length, changes: 1 };
+      return { lastInsertRowId: escritas.length, changes: linhasAlteradas };
     },
   };
   return { db: db as unknown as SQLiteDatabase, escritas };
@@ -69,5 +70,32 @@ describe("encerrarSessao", () => {
     await encerrarSessao(db, { id: "s1", inicio }, new Date(inicio.getTime() + 60_000), false);
 
     expect(escritas[0].params).toMatchObject({ $duracao: 60, $concluiu: 0 });
+  });
+
+  it("com \"Sim, próximo\", desfaz o \"não concluído\" marcado à mão no item", async () => {
+    const { db, escritas } = bancoFalso();
+
+    await encerrarSessao(db, { id: "s1", inicio }, new Date(inicio.getTime() + 600_000), true);
+
+    expect(escritas).toHaveLength(2);
+    expect(escritas[1].sql).toContain("UPDATE itens SET concluido_manual = NULL");
+    expect(escritas[1].sql).toContain("concluido_manual = 0");
+    expect(escritas[1].params).toEqual({ $id: "s1" });
+  });
+
+  it("com \"Continuo na próxima\", não mexe na marcação manual", async () => {
+    const { db, escritas } = bancoFalso();
+
+    await encerrarSessao(db, { id: "s1", inicio }, new Date(inicio.getTime() + 600_000), false);
+
+    expect(escritas).toHaveLength(1);
+  });
+
+  it("sessão que já estava encerrada não mexe no item", async () => {
+    const { db, escritas } = bancoFalso(null, 0);
+
+    await encerrarSessao(db, { id: "s1", inicio }, new Date(inicio.getTime() + 600_000), true);
+
+    expect(escritas).toHaveLength(1);
   });
 });

@@ -1,9 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, SectionList, StyleSheet, Text, View } from "react-native";
 
 import { listarTrilhas, type ResumoTrilha } from "@/db/trilhas";
+
+type Secao = { titulo: string | null; data: ResumoTrilha[] };
 
 export default function Trilhas() {
   const db = useSQLiteContext();
@@ -39,21 +41,45 @@ export default function Trilhas() {
     );
   }
 
+  const secoes: Secao[] = [
+    { titulo: null, data: trilhas.filter((trilha) => trilha.status === "ativa") },
+    { titulo: "Arquivadas", data: trilhas.filter((trilha) => trilha.status === "arquivada") },
+  ].filter((secao) => secao.data.length > 0);
+
   return (
-    <FlatList
-      data={trilhas}
+    <SectionList
+      sections={secoes}
       keyExtractor={(trilha) => trilha.id}
       contentContainerStyle={styles.lista}
+      stickySectionHeadersEnabled={false}
       ListHeaderComponent={<Botao titulo="Nova trilha" onPress={novaTrilha} />}
-      renderItem={({ item }) => (
-        <View style={styles.cartao}>
-          <Text style={styles.nome}>{item.nome}</Text>
-          <Text style={styles.detalhe}>
-            {item.totalItens} {item.totalItens === 1 ? "item" : "itens"}
-          </Text>
-        </View>
-      )}
+      renderSectionHeader={({ section }) =>
+        section.titulo ? <Text style={styles.secao}>{section.titulo}</Text> : null
+      }
+      renderItem={({ item }) => <Cartao trilha={item} />}
     />
+  );
+}
+
+function Cartao({ trilha }: { trilha: ResumoTrilha }) {
+  const arquivada = trilha.status === "arquivada";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push({ pathname: "/trilhas/[id]", params: { id: trilha.id } })}
+      style={({ pressed }) => [
+        styles.cartao,
+        arquivada && styles.cartaoArquivado,
+        pressed && styles.botaoPressionado,
+      ]}
+    >
+      <Text style={styles.nome}>{trilha.nome}</Text>
+      <Text style={styles.detalhe}>
+        {trilha.concluidos} de {trilha.totalItens}{" "}
+        {trilha.totalItens === 1 ? "concluído" : "concluídos"} · {trilha.frequenciaSemanal}x por
+        semana
+      </Text>
+    </Pressable>
   );
 }
 
@@ -74,11 +100,22 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
+  secao: {
+    marginTop: 12,
+    fontSize: 14,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    color: "#666",
+  },
   cartao: {
     padding: 16,
     borderRadius: 12,
     backgroundColor: "#F2F4F7",
     gap: 4,
+  },
+  cartaoArquivado: {
+    opacity: 0.6,
   },
   nome: {
     fontSize: 17,

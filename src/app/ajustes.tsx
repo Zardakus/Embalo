@@ -1,7 +1,8 @@
 import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { SeletorPasso } from "@/components/seletor-passo";
 import { definirMetaSemanal, metaSemanalAtual } from "@/db/consistencia";
 
 const MINIMO = 1;
@@ -47,54 +48,21 @@ export default function Ajustes() {
         contar.
       </Text>
 
-      <View style={styles.seletor}>
-        <BotaoPasso
-          rotulo="−"
-          descricao="Diminuir meta"
-          onPress={() => mudar(meta - 1)}
-          desabilitado={meta <= MINIMO}
-        />
-        <Text style={styles.valor} accessibilityLiveRegion="polite">
-          {meta} {meta === 1 ? "dia" : "dias"} por semana
-        </Text>
-        <BotaoPasso
-          rotulo="+"
-          descricao="Aumentar meta"
-          onPress={() => mudar(meta + 1)}
-          desabilitado={meta >= MAXIMO}
-        />
-      </View>
+      <SeletorPasso
+        valor={meta}
+        minimo={MINIMO}
+        maximo={MAXIMO}
+        rotulo={`${meta} ${meta === 1 ? "dia" : "dias"} por semana`}
+        onMudar={mudar}
+        descricaoMenos="Diminuir meta"
+        descricaoMais="Aumentar meta"
+      />
 
       <Text style={styles.nota}>
         Vale a partir desta semana. Semanas anteriores mantêm a meta que tinham.
       </Text>
       {erro && <Text style={styles.erro}>{erro}</Text>}
     </View>
-  );
-}
-
-function BotaoPasso({
-  rotulo,
-  descricao,
-  onPress,
-  desabilitado,
-}: {
-  rotulo: string;
-  descricao: string;
-  onPress: () => void;
-  desabilitado: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={descricao}
-      accessibilityState={{ disabled: desabilitado }}
-      disabled={desabilitado}
-      onPress={onPress}
-      style={[styles.passo, desabilitado && styles.passoDesabilitado]}
-    >
-      <Text style={styles.passoTexto}>{rotulo}</Text>
-    </Pressable>
   );
 }
 
@@ -110,32 +78,6 @@ const styles = StyleSheet.create({
   },
   explicacao: {
     color: "#555",
-  },
-  seletor: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginVertical: 12,
-  },
-  valor: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  passo: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#208AEF",
-  },
-  passoDesabilitado: {
-    opacity: 0.3,
-  },
-  passoTexto: {
-    color: "#FFF",
-    fontSize: 24,
-    fontWeight: "700",
   },
   nota: {
     fontSize: 13,
