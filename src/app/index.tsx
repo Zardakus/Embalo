@@ -3,12 +3,19 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { ResumoSemana } from "@/components/resumo-semana";
+import { carregarConsistencia } from "@/db/consistencia";
 import { carregarProximoEstudo, type SituacaoEstudo } from "@/db/estudo";
 import { iniciarSessao, sessaoEmAndamento, type SessaoAberta } from "@/db/sessoes";
+import type { Consistencia } from "@/dominio/consistencia";
 import { duracaoSegundos, formatarCronometro } from "@/dominio/sessao";
 import { useAgora } from "@/hooks/use-agora";
 
-type Estado = { situacao: SituacaoEstudo; sessao: SessaoAberta | null };
+type Estado = {
+  situacao: SituacaoEstudo;
+  sessao: SessaoAberta | null;
+  consistencia: Consistencia;
+};
 
 export default function Inicio() {
   const db = useSQLiteContext();
@@ -18,11 +25,13 @@ export default function Inicio() {
   useFocusEffect(
     useCallback(() => {
       let ativo = true;
-      Promise.all([carregarProximoEstudo(db), sessaoEmAndamento(db)]).then(
-        ([situacao, sessao]) => {
-          if (ativo) setEstado({ situacao, sessao });
-        },
-      );
+      Promise.all([
+        carregarProximoEstudo(db),
+        sessaoEmAndamento(db),
+        carregarConsistencia(db),
+      ]).then(([situacao, sessao, consistencia]) => {
+        if (ativo) setEstado({ situacao, sessao, consistencia });
+      });
       return () => {
         ativo = false;
       };
@@ -35,7 +44,7 @@ export default function Inicio() {
     return null;
   }
 
-  const { situacao, sessao } = estado;
+  const { situacao, sessao, consistencia } = estado;
 
   async function comecar() {
     if (situacao.tipo !== "proximo" || iniciando) return;
@@ -89,9 +98,16 @@ export default function Inicio() {
         )}
       </View>
 
-      <Link href="/trilhas" style={styles.link}>
-        Minhas trilhas
-      </Link>
+      {situacao.tipo !== "sem-trilha" && <ResumoSemana consistencia={consistencia} />}
+
+      <View style={styles.rodape}>
+        <Link href="/trilhas" style={styles.link}>
+          Minhas trilhas
+        </Link>
+        <Link href="/ajustes" style={styles.link}>
+          Ajustes
+        </Link>
+      </View>
     </View>
   );
 }
@@ -169,8 +185,13 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "700",
   },
+  rodape: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 32,
+    marginTop: 8,
+  },
   link: {
-    alignSelf: "center",
     paddingVertical: 12,
     fontSize: 16,
     color: "#208AEF",
