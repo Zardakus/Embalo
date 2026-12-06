@@ -1,6 +1,8 @@
 import {
+  contarConcluidos,
   escolherProximoEstudo,
   itemConcluido,
+  ordenarPorCriacao,
   type ItemParaPlano,
   type TrilhaParaPlano,
 } from "../progresso";
@@ -65,5 +67,33 @@ describe("escolherProximoEstudo", () => {
     const itens = [item("i1", "ingles", 0)];
     expect(escolherProximoEstudo([ingles], itens, new Set(["i1"]))).toBeNull();
     expect(escolherProximoEstudo([], [], nenhum)).toBeNull();
+  });
+});
+
+describe("contarConcluidos", () => {
+  it("conta total e concluídos por trilha, com a marcação manual prevalecendo", () => {
+    const itens = [
+      item("a", "ingles", 0), // concluído em sessão
+      item("b", "ingles", 1, false), // concluído em sessão, mas desmarcado à mão
+      item("c", "ingles", 2, true), // marcado à mão
+      item("d", "pos", 0),
+    ];
+
+    const progresso = contarConcluidos(itens, new Set(["a", "b"]));
+
+    expect(progresso.get("ingles")).toEqual({ total: 3, concluidos: 2 });
+    expect(progresso.get("pos")).toEqual({ total: 1, concluidos: 0 });
+    expect(progresso.get("outra")).toBeUndefined();
+  });
+});
+
+describe("ordenarPorCriacao", () => {
+  it("põe as criadas primeiro na frente, sem alterar a lista recebida", () => {
+    const recente = trilha("pos", "2026-11-10T00:00:00.000Z");
+    const antiga = trilha("ingles", "2026-11-01T00:00:00.000Z");
+    const lista = [recente, antiga];
+
+    expect(ordenarPorCriacao(lista)).toEqual([antiga, recente]);
+    expect(lista).toEqual([recente, antiga]);
   });
 });

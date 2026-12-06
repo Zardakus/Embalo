@@ -1,12 +1,14 @@
 import { Link, router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { confirmarArquivar } from "@/components/confirmar";
 import { ResumoSemana } from "@/components/resumo-semana";
 import { carregarConsistencia } from "@/db/consistencia";
 import { carregarProximoEstudo, type SituacaoEstudo } from "@/db/estudo";
 import { iniciarSessao, sessaoEmAndamento, type SessaoAberta } from "@/db/sessoes";
+import { arquivarTrilha } from "@/db/trilhas";
 import type { Consistencia } from "@/dominio/consistencia";
 import { duracaoSegundos, formatarCronometro } from "@/dominio/sessao";
 import { useAgora } from "@/hooks/use-agora";
@@ -22,20 +24,25 @@ export default function Inicio() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [iniciando, setIniciando] = useState(false);
 
+  const carregar = useCallback(async (): Promise<Estado> => {
+    const [situacao, sessao, consistencia] = await Promise.all([
+      carregarProximoEstudo(db),
+      sessaoEmAndamento(db),
+      carregarConsistencia(db),
+    ]);
+    return { situacao, sessao, consistencia };
+  }, [db]);
+
   useFocusEffect(
     useCallback(() => {
       let ativo = true;
-      Promise.all([
-        carregarProximoEstudo(db),
-        sessaoEmAndamento(db),
-        carregarConsistencia(db),
-      ]).then(([situacao, sessao, consistencia]) => {
-        if (ativo) setEstado({ situacao, sessao, consistencia });
+      carregar().then((carregado) => {
+        if (ativo) setEstado(carregado);
       });
       return () => {
         ativo = false;
       };
-    }, [db]),
+    }, [carregar]),
   );
 
   const agora = useAgora(estado?.sessao != null);
@@ -54,6 +61,16 @@ export default function Inicio() {
       router.push("/sessao");
     } finally {
       setIniciando(false);
+    }
+  }
+
+  async function arquivar(trilha: { id: string; nome: string }) {
+    if (!(await confirmarArquivar(trilha.nome))) return;
+    try {
+      await arquivarTrilha(db, trilha.id);
+      setEstado(await carregar());
+    } catch {
+      Alert.alert("Não foi possível arquivar", "Tente de novo.");
     }
   }
 
@@ -83,16 +100,33 @@ export default function Inicio() {
           </>
         ) : situacao.tipo === "tudo-concluido" ? (
           <>
-            <Text style={styles.trilha}>Você concluiu todos os itens</Text>
+            <Text style={styles.rotulo}>Trilha concluída</Text>
+            <Text style={styles.trilha}>{situacao.trilha.nome}</Text>
             <Text style={styles.texto}>
-              Adicione itens a uma trilha ou crie uma nova para continuar.
+              Você concluiu todos os itens. Adicione mais para continuar ou arquive a trilha.
             </Text>
+            <BotaoPrincipal
+              titulo="Adicionar itens"
+              onPress={() =>
+                router.push({
+                  pathname: "/trilhas/[id]/adicionar",
+                  params: { id: situacao.trilha.id },
+                })
+              }
+            />
+            <Pressable accessibilityRole="button" onPress={() => arquivar(situacao.trilha)}>
+              <Text style={styles.link}>Arquivar trilha</Text>
+            </Pressable>
           </>
         ) : (
           <>
-            <Text style={styles.trilha}>Crie sua primeira trilha</Text>
+            <Text style={styles.trilha}>
+              {situacao.temArquivadas ? "Nenhuma trilha ativa" : "Crie sua primeira trilha"}
+            </Text>
             <Text style={styles.texto}>
-              Cole a lista de lições ou aulas do que você estuda. Depois é só tocar em Começar.
+              {situacao.temArquivadas
+                ? "Crie uma trilha nova ou reative uma arquivada em Minhas trilhas."
+                : "Cole a lista de lições ou aulas do que você estuda. Depois é só tocar em Começar."}
             </Text>
             <BotaoPrincipal
               titulo="Criar trilha"

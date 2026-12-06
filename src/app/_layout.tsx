@@ -27,6 +27,8 @@ export default function RootLayout() {
           <Stack.Screen name="ajustes" options={{ title: "Ajustes" }} />
           <Stack.Screen name="trilhas/index" options={{ title: "Minhas trilhas" }} />
           <Stack.Screen name="trilhas/nova" options={{ title: "Nova trilha" }} />
+          <Stack.Screen name="trilhas/[id]/index" options={{ title: "Trilha" }} />
+          <Stack.Screen name="trilhas/[id]/adicionar" options={{ title: "Adicionar itens" }} />
         </Stack>
       </SQLiteProvider>
     </Suspense>

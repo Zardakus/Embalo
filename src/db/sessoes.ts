@@ -66,22 +66,34 @@ export async function iniciarSessao(
   return id;
 }
 
-/** Encerra a sessão gravando fim, duração e se o item foi concluído. */
+/**
+ * Encerra a sessão gravando fim, duração e se o item foi concluído.
+ * Com "Sim, próximo", desfaz um "não concluído" marcado à mão no item;
+ * sem isso, a marcação manual prevaleceria e o item ficaria pendente para sempre.
+ */
 export async function encerrarSessao(
   db: SQLiteDatabase,
   sessao: { id: string; inicio: Date },
   fim: Date,
   concluiuItem: boolean,
 ): Promise<void> {
-  await db.runAsync(
-    "UPDATE sessoes SET fim = $fim, duracao_seg = $duracao, concluiu_item = $concluiu WHERE id = $id AND fim IS NULL",
-    {
-      $id: sessao.id,
-      $fim: fim.toISOString(),
-      $duracao: duracaoSegundos(sessao.inicio, fim),
-      $concluiu: concluiuItem ? 1 : 0,
-    },
-  );
+  await db.withTransactionAsync(async () => {
+    const encerrada = await db.runAsync(
+      "UPDATE sessoes SET fim = $fim, duracao_seg = $duracao, concluiu_item = $concluiu WHERE id = $id AND fim IS NULL",
+      {
+        $id: sessao.id,
+        $fim: fim.toISOString(),
+        $duracao: duracaoSegundos(sessao.inicio, fim),
+        $concluiu: concluiuItem ? 1 : 0,
+      },
+    );
+    if (concluiuItem && encerrada.changes > 0) {
+      await db.runAsync(
+        "UPDATE itens SET concluido_manual = NULL WHERE concluido_manual = 0 AND id = (SELECT item_id FROM sessoes WHERE id = $id)",
+        { $id: sessao.id },
+      );
+    }
+  });
 }
 
 /** Apaga uma sessão iniciada por engano; ela não entra no histórico. */
