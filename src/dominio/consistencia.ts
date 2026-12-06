@@ -19,6 +19,11 @@ export type Consistencia = {
   minutosNaSemana: number;
   /** Dias estudados entre hoje e os 6 dias anteriores, em % inteiro. */
   percentual7Dias: number;
+  /**
+   * Ontem não teve sessão válida, hoje ainda não teve e já existe histórico:
+   * o botão principal vira "Volta com 5 min". Nunca ativa no primeiro uso.
+   */
+  modoDeVolta: boolean;
 };
 
 /** A meta que valia na semana: a mais recente definida até ela; sem nenhuma, a padrão. */
@@ -83,6 +88,11 @@ export function calcularConsistencia({
     if (diasEstudados.has(somarDias(hoje, -i))) diasNos7 += 1;
   }
 
+  const modoDeVolta =
+    diasEstudados.size > 0 &&
+    !diasEstudados.has(hoje) &&
+    !diasEstudados.has(somarDias(hoje, -1));
+
   return {
     diasNaSemana,
     metaDaSemana,
@@ -90,5 +100,6 @@ export function calcularConsistencia({
     sequenciaSemanas,
     minutosNaSemana: Math.floor(segundosNaSemana / 60),
     percentual7Dias: Math.round((diasNos7 / 7) * 100),
+    modoDeVolta,
   };
 }

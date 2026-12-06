@@ -134,3 +134,37 @@ describe("calcularConsistencia", () => {
     expect(calcular(sessoes, quarta).percentual7Dias).toBe(43); // 3/7
   });
 });
+
+describe("modo de volta", () => {
+  const quarta = local(12, 2, 20); // hoje = 02/12; ontem = 01/12; anteontem = 30/11
+
+  it("não ativa no primeiro uso", () => {
+    expect(calcular([], quarta).modoDeVolta).toBe(false);
+  });
+
+  it("não ativa quando o histórico só tem sessões curtas", () => {
+    expect(calcular([sessao(local(11, 30), 4)], quarta).modoDeVolta).toBe(false);
+  });
+
+  it("ativa quando estudou anteontem e faltou ontem", () => {
+    expect(calcular(estudou([[11, 30]]), quarta).modoDeVolta).toBe(true);
+  });
+
+  it("não ativa quando faltou anteontem mas estudou ontem", () => {
+    expect(calcular(estudou([[11, 28], [12, 1]]), quarta).modoDeVolta).toBe(false);
+  });
+
+  it("some depois da primeira sessão válida do dia", () => {
+    expect(calcular(estudou([[11, 30], [12, 2]]), quarta).modoDeVolta).toBe(false);
+  });
+
+  it("continua ativo se hoje só houve sessão curta", () => {
+    const sessoes = [...estudou([[11, 30]]), sessao(local(12, 2, 9), 3)];
+    expect(calcular(sessoes, quarta).modoDeVolta).toBe(true);
+  });
+
+  it("sessão às 3h59 de hoje conta como ontem", () => {
+    const sessoes = [...estudou([[11, 29]]), sessao(local(12, 2, 3, 59))];
+    expect(calcular(sessoes, quarta).modoDeVolta).toBe(false);
+  });
+});
