@@ -97,6 +97,11 @@ export default function Inicio() {
               onPress={comecar}
               desabilitado={iniciando}
             />
+            {situacao.outras.length > 0 && (
+              <Link href="/escolher-trilha" style={styles.linkDiscreto}>
+                Estudar outra trilha
+              </Link>
+            )}
           </>
         ) : situacao.tipo === "tudo-concluido" ? (
           <>
@@ -233,5 +238,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
     color: "#208AEF",
+  },
+  linkDiscreto: {
+    paddingVertical: 12,
+    fontSize: 15,
+    color: "#666",
+    textDecorationLine: "underline",
   },
 });

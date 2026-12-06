@@ -2,6 +2,8 @@ export type TrilhaParaPlano = {
   id: string;
   nome: string;
   criadaEm: string;
+  /** Vezes por semana em que a trilha deve aparecer. */
+  frequenciaSemanal: number;
 };
 
 export type ItemParaPlano = {
@@ -53,26 +55,4 @@ export function contarConcluidos(
     });
   }
   return progresso;
-}
-
-/**
- * Escolhe o que estudar agora: a trilha ativa criada primeiro que ainda tem item pendente,
- * e nela o primeiro item não concluído. `null` quando nada está pendente.
- * (A issue #8 troca a escolha da trilha pelo maior déficit semanal.)
- */
-export function escolherProximoEstudo(
-  trilhas: readonly TrilhaParaPlano[],
-  itens: readonly ItemParaPlano[],
-  idsConcluidosEmSessao: ReadonlySet<string>,
-): ProximoEstudo | null {
-  for (const trilha of ordenarPorCriacao(trilhas)) {
-    const pendente = itens
-      .filter((item) => item.trilhaId === trilha.id)
-      .sort((a, b) => a.posicao - b.posicao)
-      .find((item) => !itemConcluido(item, idsConcluidosEmSessao));
-    if (pendente) {
-      return { trilha, item: pendente };
-    }
-  }
-  return null;
 }
