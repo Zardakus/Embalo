@@ -75,7 +75,11 @@ export default function Inicio() {
             <Text style={styles.rotulo}>Hoje</Text>
             <Text style={styles.trilha}>{situacao.proximo.trilha.nome}</Text>
             <Text style={styles.item}>{situacao.proximo.item.titulo}</Text>
-            <BotaoPrincipal titulo="Começar" onPress={comecar} desabilitado={iniciando} />
+            <BotaoPrincipal
+              titulo={consistencia.modoDeVolta ? "Volta com 5 min" : "Começar"}
+              onPress={comecar}
+              desabilitado={iniciando}
+            />
           </>
         ) : situacao.tipo === "tudo-concluido" ? (
           <>
