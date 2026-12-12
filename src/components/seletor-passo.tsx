@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-/** Escolha de um número inteiro com botões − e +, entre `minimo` e `maximo`. */
+/** Escolha de um número inteiro com botões − e +, entre `minimo` e `maximo`, de `passo` em `passo`. */
 export function SeletorPasso({
   valor,
   minimo,
   maximo,
+  passo = 1,
   rotulo,
   onMudar,
   descricaoMenos,
@@ -13,6 +14,7 @@ export function SeletorPasso({
   valor: number;
   minimo: number;
   maximo: number;
+  passo?: number;
   /** Texto exibido entre os botões, ex.: "3 dias por semana". */
   rotulo: string;
   onMudar: (novo: number) => void;
@@ -24,7 +26,7 @@ export function SeletorPasso({
       <BotaoPasso
         sinal="−"
         descricao={descricaoMenos}
-        onPress={() => onMudar(valor - 1)}
+        onPress={() => onMudar(Math.max(minimo, valor - passo))}
         desabilitado={valor <= minimo}
       />
       <Text style={styles.valor} accessibilityLiveRegion="polite">
@@ -33,7 +35,7 @@ export function SeletorPasso({
       <BotaoPasso
         sinal="+"
         descricao={descricaoMais}
-        onPress={() => onMudar(valor + 1)}
+        onPress={() => onMudar(Math.min(maximo, valor + passo))}
         desabilitado={valor >= maximo}
       />
     </View>

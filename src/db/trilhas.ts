@@ -12,11 +12,17 @@ export const FREQUENCIA_PADRAO = 3;
 export const FREQUENCIA_MINIMA = 1;
 export const FREQUENCIA_MAXIMA = 7;
 
+/** Meta suave opcional por sessão, em minutos: só avisa, nunca para o cronômetro. */
+export const META_MINIMA = 5;
+export const META_MAXIMA = 120;
+export const PASSO_META = 5;
+
 type DadosTrilha = {
   id: string;
   nome: string;
   status: StatusTrilha;
   frequenciaSemanal: number;
+  metaMinutos: number | null;
 };
 
 export type ResumoTrilha = DadosTrilha & {
@@ -33,7 +39,7 @@ export type ItemDaTrilha = {
 export type DetalheTrilha = DadosTrilha & { itens: ItemDaTrilha[] };
 
 const SELECT_TRILHA =
-  "SELECT id, nome, status, frequencia_semanal AS frequenciaSemanal FROM trilhas";
+  "SELECT id, nome, status, frequencia_semanal AS frequenciaSemanal, meta_minutos AS metaMinutos FROM trilhas";
 
 function limparNome(nome: string): string {
   const limpo = nome.trim();
@@ -51,6 +57,13 @@ function validarFrequencia(vezes: number): void {
   }
 }
 
+function validarMeta(minutos: number | null): void {
+  if (minutos === null) return;
+  if (!Number.isInteger(minutos) || minutos < META_MINIMA || minutos > META_MAXIMA) {
+    throw new Error(`A meta deve ser de ${META_MINIMA} a ${META_MAXIMA} minutos.`);
+  }
+}
+
 /**
  * Cria uma trilha ativa com os itens na ordem recebida.
  * Exige nome (sem contar espaços nas pontas) e ao menos um item.
@@ -60,20 +73,28 @@ export async function criarTrilha(
   nome: string,
   titulos: string[],
   frequenciaSemanal: number = FREQUENCIA_PADRAO,
+  metaMinutos: number | null = null,
 ): Promise<string> {
   const nomeLimpo = limparNome(nome);
   if (titulos.length === 0) {
     throw new Error("A trilha precisa de ao menos um item.");
   }
   validarFrequencia(frequenciaSemanal);
+  validarMeta(metaMinutos);
 
   const trilhaId = randomUUID();
   const agora = new Date().toISOString();
 
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      "INSERT INTO trilhas (id, nome, frequencia_semanal, criada_em) VALUES ($id, $nome, $frequencia, $criadaEm)",
-      { $id: trilhaId, $nome: nomeLimpo, $frequencia: frequenciaSemanal, $criadaEm: agora },
+      "INSERT INTO trilhas (id, nome, frequencia_semanal, meta_minutos, criada_em) VALUES ($id, $nome, $frequencia, $meta, $criadaEm)",
+      {
+        $id: trilhaId,
+        $nome: nomeLimpo,
+        $frequencia: frequenciaSemanal,
+        $meta: metaMinutos,
+        $criadaEm: agora,
+      },
     );
     for (const [posicao, titulo] of titulos.entries()) {
       await db.runAsync(
@@ -150,6 +171,19 @@ export async function definirFrequencia(
   await db.runAsync("UPDATE trilhas SET frequencia_semanal = $vezes WHERE id = $id", {
     $id: id,
     $vezes: vezes,
+  });
+}
+
+/** `null` tira a meta. */
+export async function definirMetaMinutos(
+  db: SQLiteDatabase,
+  id: string,
+  minutos: number | null,
+): Promise<void> {
+  validarMeta(minutos);
+  await db.runAsync("UPDATE trilhas SET meta_minutos = $minutos WHERE id = $id", {
+    $id: id,
+    $minutos: minutos,
   });
 }
 

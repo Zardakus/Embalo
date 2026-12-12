@@ -1,6 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import type { SQLiteDatabase } from "expo-sqlite";
 
+import { PRAZO_SEM_INTERACAO_MIN } from "@/dominio/corte";
 import { duracaoSegundos } from "@/dominio/sessao";
 
 export type SessaoAberta = {
@@ -8,17 +9,17 @@ export type SessaoAberta = {
   trilhaId: string;
   itemId: string | null;
   inicio: Date;
+  /** Último toque na tela da sessão (ou o início); o corte de 90 min conta daqui. */
+  ultimaInteracao: Date;
   nomeTrilha: string;
   tituloItem: string | null;
+  /** Meta suave da trilha, em minutos; `null` sem meta. */
+  metaMinutos: number | null;
 };
 
-type LinhaSessaoAberta = {
-  id: string;
-  trilhaId: string;
-  itemId: string | null;
+type LinhaSessaoAberta = Omit<SessaoAberta, "inicio" | "ultimaInteracao"> & {
   inicio: string;
-  nomeTrilha: string;
-  tituloItem: string | null;
+  ultimaInteracao: string;
 };
 
 /** A sessão ainda não encerrada (há no máximo uma), com nomes para exibir. */
@@ -27,7 +28,8 @@ export async function sessaoEmAndamento(
 ): Promise<SessaoAberta | null> {
   const linha = await db.getFirstAsync<LinhaSessaoAberta>(
     `SELECT s.id, s.trilha_id AS trilhaId, s.item_id AS itemId, s.inicio,
-            t.nome AS nomeTrilha, i.titulo AS tituloItem
+            COALESCE(s.ultima_interacao, s.inicio) AS ultimaInteracao,
+            t.nome AS nomeTrilha, i.titulo AS tituloItem, t.meta_minutos AS metaMinutos
        FROM sessoes s
        JOIN trilhas t ON t.id = s.trilha_id
        LEFT JOIN itens i ON i.id = s.item_id
@@ -36,7 +38,13 @@ export async function sessaoEmAndamento(
       LIMIT 1`,
     [],
   );
-  return linha ? { ...linha, inicio: new Date(linha.inicio) } : null;
+  return linha
+    ? {
+        ...linha,
+        inicio: new Date(linha.inicio),
+        ultimaInteracao: new Date(linha.ultimaInteracao),
+      }
+    : null;
 }
 
 /**
@@ -67,6 +75,41 @@ export async function iniciarSessao(
 }
 
 /**
+ * Grava um toque na tela da sessão. Depois do prazo sem interação não grava nada:
+ * aí só o "Sim" de "Ainda estudando?" retoma a sessão. Devolve se gravou.
+ */
+export async function registrarInteracao(
+  db: SQLiteDatabase,
+  id: string,
+  agora: Date,
+  prazoMin: number = PRAZO_SEM_INTERACAO_MIN,
+): Promise<boolean> {
+  const limite = new Date(agora.getTime() - prazoMin * 60_000);
+  const resultado = await db.runAsync(
+    `UPDATE sessoes SET ultima_interacao = $agora
+      WHERE id = $id AND fim IS NULL AND COALESCE(ultima_interacao, inicio) > $limite`,
+    { $id: id, $agora: agora.toISOString(), $limite: limite.toISOString() },
+  );
+  return resultado.changes > 0;
+}
+
+/** "Sim, ainda estudando": o prazo recomeça agora, mesmo que já tivesse vencido. */
+export async function continuarSessao(
+  db: SQLiteDatabase,
+  id: string,
+  agora: Date,
+): Promise<void> {
+  await db.runAsync(
+    "UPDATE sessoes SET ultima_interacao = $agora WHERE id = $id AND fim IS NULL",
+    { $id: id, $agora: agora.toISOString() },
+  );
+}
+
+/** Desfaz um "não concluído" marcado à mão no item da sessão; sem isso, ele prevaleceria. */
+const LIMPAR_NAO_CONCLUIDO_MANUAL =
+  "UPDATE itens SET concluido_manual = NULL WHERE concluido_manual = 0 AND id = (SELECT item_id FROM sessoes WHERE id = $id)";
+
+/**
  * Encerra a sessão gravando fim, duração e se o item foi concluído.
  * Com "Sim, próximo", desfaz um "não concluído" marcado à mão no item;
  * sem isso, a marcação manual prevaleceria e o item ficaria pendente para sempre.
@@ -88,10 +131,26 @@ export async function encerrarSessao(
       },
     );
     if (concluiuItem && encerrada.changes > 0) {
-      await db.runAsync(
-        "UPDATE itens SET concluido_manual = NULL WHERE concluido_manual = 0 AND id = (SELECT item_id FROM sessoes WHERE id = $id)",
-        { $id: sessao.id },
-      );
+      await db.runAsync(LIMPAR_NAO_CONCLUIDO_MANUAL, { $id: sessao.id });
+    }
+  });
+}
+
+/**
+ * Depois de um corte, a sessão já foi gravada como "não concluiu"; se o usuário
+ * responder "Sim, próximo", marca a conclusão do item.
+ */
+export async function registrarConclusaoDaSessao(
+  db: SQLiteDatabase,
+  id: string,
+): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    const marcada = await db.runAsync(
+      "UPDATE sessoes SET concluiu_item = 1 WHERE id = $id AND fim IS NOT NULL",
+      { $id: id },
+    );
+    if (marcada.changes > 0) {
+      await db.runAsync(LIMPAR_NAO_CONCLUIDO_MANUAL, { $id: id });
     }
   });
 }

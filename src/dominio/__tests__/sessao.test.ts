@@ -1,6 +1,9 @@
 import {
   duracaoSegundos,
   formatarCronometro,
+  formatarHora,
+  instanteDaMeta,
+  metaAtingida,
   MINIMO_VALIDO_SEG,
   sessaoValida,
 } from "../sessao";
@@ -43,5 +46,29 @@ describe("formatarCronometro", () => {
     [3 * 3600 + 5 * 60 + 9, "3:05:09"],
   ])("%i segundos → %s", (seg, esperado) => {
     expect(formatarCronometro(seg)).toBe(esperado);
+  });
+});
+
+describe("meta suave", () => {
+  it("é atingida no início + meta", () => {
+    expect(instanteDaMeta(inicio, 20)).toEqual(depois(20 * 60));
+  });
+
+  it("vale a partir do instante da meta e o cronômetro segue", () => {
+    expect(metaAtingida(inicio, 20, depois(20 * 60 - 1))).toBe(false);
+    expect(metaAtingida(inicio, 20, depois(20 * 60))).toBe(true);
+    expect(metaAtingida(inicio, 20, depois(3 * 3600))).toBe(true);
+  });
+
+  it("sem meta, nunca é atingida", () => {
+    expect(instanteDaMeta(inicio, null)).toBeNull();
+    expect(metaAtingida(inicio, null, depois(10 * 3600))).toBe(false);
+  });
+});
+
+describe("formatarHora", () => {
+  it("mostra a hora local com dois dígitos", () => {
+    expect(formatarHora(new Date(2026, 11, 2, 9, 5))).toBe("09:05");
+    expect(formatarHora(new Date(2026, 11, 2, 14, 32, 59))).toBe("14:32");
   });
 });

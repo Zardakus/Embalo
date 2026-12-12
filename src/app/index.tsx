@@ -1,6 +1,6 @@
 import { Link, router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { confirmarArquivar } from "@/components/confirmar";
@@ -12,6 +12,7 @@ import { arquivarTrilha } from "@/db/trilhas";
 import type { Consistencia } from "@/dominio/consistencia";
 import { duracaoSegundos, formatarCronometro } from "@/dominio/sessao";
 import { useAgora } from "@/hooks/use-agora";
+import { aoMudarSessao } from "@/hooks/use-vigia-da-sessao";
 
 type Estado = {
   situacao: SituacaoEstudo;
@@ -43,6 +44,15 @@ export default function Inicio() {
         ativo = false;
       };
     }, [carregar]),
+  );
+
+  // Um corte ou uma resposta à notificação muda a sessão sem passar por esta tela.
+  useEffect(
+    () =>
+      aoMudarSessao(() => {
+        carregar().then(setEstado);
+      }),
+    [carregar],
   );
 
   const agora = useAgora(estado?.sessao != null);

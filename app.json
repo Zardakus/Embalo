@@ -26,6 +26,13 @@
     },
     "plugins": [
       "expo-router",
+      "expo-dev-client",
+      [
+        "expo-notifications",
+        {
+          "color": "#208AEF"
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -38,6 +45,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9262b032-d529-4444-bc0b-e8701d85f1c7"
+      }
     }
   }
 }
