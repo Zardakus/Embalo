@@ -29,6 +29,7 @@ import {
   pedirPermissao,
   permissaoPendente,
 } from "@/notificacoes/avisos-da-sessao";
+import { reagendarLembretes } from "@/notificacoes/lembretes";
 
 function voltarParaInicio() {
   if (router.canGoBack()) {
@@ -73,6 +74,8 @@ export default function Sessao() {
       if (!ativo) return;
       setSessao(atualizada);
       void agendarAvisos(atualizada, instante);
+      // Com a sessão aberta, o lembrete de hoje não precisa chegar.
+      void reagendarLembretes(db);
       const pendente = await permissaoPendente();
       if (ativo) setPedirAvisos(pendente);
     })();
@@ -150,6 +153,7 @@ export default function Sessao() {
     try {
       await encerrarSessao(db, atual, instante, concluiuItem);
       void cancelarAvisos();
+      void reagendarLembretes(db);
       voltarParaInicio();
     } catch {
       setGravando(false);
@@ -194,6 +198,7 @@ export default function Sessao() {
           onPress: async () => {
             await descartarSessao(db, atual.id);
             void cancelarAvisos();
+            void reagendarLembretes(db);
             voltarParaInicio();
           },
         },

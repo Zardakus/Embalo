@@ -1,11 +1,13 @@
-import { router, usePathname } from "expo-router";
+import { router, usePathname, useRootNavigationState } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useRef } from "react";
 import { Alert, AppState } from "react-native";
 
+import { carregarProximoEstudo } from "@/db/estudo";
 import {
   continuarSessao,
   encerrarSessao,
+  iniciarSessao,
   registrarConclusaoDaSessao,
   sessaoEmAndamento,
   type SessaoAberta,
@@ -20,6 +22,7 @@ import {
   ouvirRespostas,
   type RespostaAviso,
 } from "@/notificacoes/avisos-da-sessao";
+import { reagendarLembretes } from "@/notificacoes/lembretes";
 
 /** O que o vigia mudou na sessão aberta, para as telas se atualizarem. */
 export type EventoSessao =
@@ -59,6 +62,7 @@ function avisarCorte(db: ReturnType<typeof useSQLiteContext>, sessao: SessaoAber
           try {
             await registrarConclusaoDaSessao(db, sessao.id);
             emitir({ tipo: "item-concluido" });
+            void reagendarLembretes(db);
           } catch {
             Alert.alert("Não foi possível marcar o item", "Marque-o como concluído na trilha.");
           }
@@ -69,15 +73,29 @@ function avisarCorte(db: ReturnType<typeof useSQLiteContext>, sessao: SessaoAber
   );
 }
 
+function irParaSessao(caminhoAtual: string) {
+  if (caminhoAtual === "/sessao") return;
+  try {
+    router.push("/sessao");
+  } catch {
+    // Sem navegação: a tela inicial mostra "Voltar à sessão".
+  }
+}
+
 /**
- * Aplica o corte de 90 minutos e as respostas a "Ainda estudando?". Roda na abertura do app,
- * quando ele volta ao primeiro plano e quando chega uma resposta de notificação.
+ * Aplica o corte de 90 minutos, as respostas a "Ainda estudando?" e o "Começar 5 min" dos
+ * lembretes, e reagenda os lembretes. Roda na abertura do app, quando ele volta ao primeiro
+ * plano e quando chega uma resposta de notificação.
  * Montado uma vez no layout raiz, dentro do `SQLiteProvider`.
  */
 export function useVigiaDaSessao() {
   const db = useSQLiteContext();
   const caminho = usePathname();
   const caminhoAtual = useRef(caminho);
+  const navegacaoPronta = useRootNavigationState()?.key !== undefined;
+  const prontaAtual = useRef(navegacaoPronta);
+  /** Com o app abrindo do zero, a navegação ainda não existe: vai para a sessão quando existir. */
+  const abrirQuandoPronta = useRef(false);
   /** Uma verificação por vez: um "Sim" precisa terminar de gravar antes de olhar o prazo. */
   const fila = useRef<Promise<void>>(Promise.resolve());
   const tratadas = useRef(new Set<string>());
@@ -87,16 +105,42 @@ export function useVigiaDaSessao() {
   }, [caminho]);
 
   useEffect(() => {
+    prontaAtual.current = navegacaoPronta;
+    if (navegacaoPronta && abrirQuandoPronta.current) {
+      abrirQuandoPronta.current = false;
+      irParaSessao(caminhoAtual.current);
+    }
+  }, [navegacaoPronta]);
+
+  useEffect(() => {
     function abrirSessao() {
-      if (caminhoAtual.current === "/sessao") return;
-      try {
-        router.push("/sessao");
-      } catch {
-        // Ainda montando a navegação: a tela inicial mostra "Voltar à sessão".
+      if (prontaAtual.current) {
+        irParaSessao(caminhoAtual.current);
+      } else {
+        abrirQuandoPronta.current = true;
       }
     }
 
+    /** "Começar 5 min": inicia na trilha do lembrete (no próximo item dela agora), se ainda houver. */
+    async function comecarPeloLembrete(trilhaId: string | null) {
+      if ((await sessaoEmAndamento(db)) === null) {
+        const situacao = await carregarProximoEstudo(db);
+        if (situacao.tipo !== "proximo") return;
+        const escolhida =
+          [situacao.proximo, ...situacao.outras].find((opcao) => opcao.trilha.id === trilhaId) ??
+          situacao.proximo;
+        await iniciarSessao(db, escolhida.trilha.id, escolhida.item.id);
+      }
+      abrirSessao();
+    }
+
     async function verificar(resposta: RespostaAviso | null) {
+      if (resposta?.aviso === "lembrete") {
+        // Tocar no corpo só abre o app, na tela em que estava.
+        if (resposta.comecar) await comecarPeloLembrete(resposta.trilhaId);
+        return;
+      }
+
       const sessao = await sessaoEmAndamento(db);
       if (sessao === null) return;
 
@@ -111,6 +155,7 @@ export function useVigiaDaSessao() {
       if (decisao.tipo === "encerrar") {
         await encerrarSessao(db, sessao, decisao.fim, false);
         await cancelarAvisos();
+        void reagendarLembretes(db);
         emitir({ tipo: "encerrada" });
         avisarCorte(db, sessao, decisao.fim);
       } else if (decisao.tipo === "continuar") {
@@ -136,11 +181,14 @@ export function useVigiaDaSessao() {
     }
 
     void configurarNotificacoes();
+    void reagendarLembretes(db);
     enfileirar(lerUltimaResposta());
 
     const pararDeOuvir = ouvirRespostas(enfileirar);
     const assinatura = AppState.addEventListener("change", (estado) => {
-      if (estado === "active") enfileirar(lerUltimaResposta());
+      if (estado !== "active") return;
+      enfileirar(lerUltimaResposta());
+      void reagendarLembretes(db);
     });
     return () => {
       pararDeOuvir();

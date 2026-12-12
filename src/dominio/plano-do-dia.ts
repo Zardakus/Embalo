@@ -10,6 +10,14 @@ import { sessaoValida } from "./sessao";
 /** Sessão encerrada, com a trilha em que foi feita. */
 export type SessaoDaTrilha = { trilhaId: string; inicio: Date; duracaoSeg: number };
 
+/** O que o plano lê do banco; com um `agora`, vira a entrada de `planejarDia`. */
+export type DadosDoPlano = {
+  trilhas: readonly TrilhaParaPlano[];
+  itens: readonly ItemParaPlano[];
+  idsConcluidosEmSessao: ReadonlySet<string>;
+  sessoes: readonly SessaoDaTrilha[];
+};
+
 type Candidata = ProximoEstudo & {
   /** Frequência semanal menos os dias com sessão válida nela nesta semana. */
   deficit: number;
@@ -39,13 +47,7 @@ export function planejarDia({
   idsConcluidosEmSessao,
   sessoes,
   agora,
-}: {
-  trilhas: readonly TrilhaParaPlano[];
-  itens: readonly ItemParaPlano[];
-  idsConcluidosEmSessao: ReadonlySet<string>;
-  sessoes: readonly SessaoDaTrilha[];
-  agora: Date;
-}): ProximoEstudo[] {
+}: DadosDoPlano & { agora: Date }): ProximoEstudo[] {
   const semanaAtual = inicioDaSemana(diaDeEstudo(agora));
 
   const diasNaSemana = new Map<string, Set<string>>();

@@ -32,9 +32,13 @@ export function somarDias(dia: string, quantidade: number): string {
   return deUTC(data);
 }
 
+/** Posição do dia na semana: 0 = segunda, …, 6 = domingo. */
+export function indiceNaSemana(dia: string): number {
+  const diaDaSemana = paraUTC(dia).getUTCDay(); // 0 = domingo
+  return (diaDaSemana + 6) % 7;
+}
+
 /** A segunda-feira da semana a que o dia de estudo pertence. */
 export function inicioDaSemana(dia: string): string {
-  const diaDaSemana = paraUTC(dia).getUTCDay(); // 0 = domingo
-  const desdeSegunda = (diaDaSemana + 6) % 7;
-  return somarDias(dia, -desdeSegunda);
+  return somarDias(dia, -indiceNaSemana(dia));
 }
