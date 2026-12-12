@@ -4,12 +4,14 @@ import { useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { confirmar, confirmarArquivar } from "@/components/confirmar";
+import { SeletorMeta } from "@/components/seletor-meta";
 import { SeletorPasso } from "@/components/seletor-passo";
 import { apagarItem, marcarConcluido, moverItem, renomearItem } from "@/db/itens";
 import {
   arquivarTrilha,
   carregarTrilha,
   definirFrequencia,
+  definirMetaMinutos,
   FREQUENCIA_MAXIMA,
   FREQUENCIA_MINIMA,
   reativarTrilha,
@@ -117,6 +119,12 @@ export default function Trilha() {
         onMudar={(vezes) => executar(() => definirFrequencia(db, atual.id, vezes))}
         descricaoMenos="Diminuir frequência"
         descricaoMais="Aumentar frequência"
+      />
+
+      <Text style={styles.rotulo}>Meta por sessão</Text>
+      <SeletorMeta
+        minutos={atual.metaMinutos}
+        onMudar={(minutos) => executar(() => definirMetaMinutos(db, atual.id, minutos))}
       />
 
       <View style={styles.acoes}>

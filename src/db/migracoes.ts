@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const VERSAO_ATUAL = 3;
+const VERSAO_ATUAL = 4;
 
 /**
  * Cria ou atualiza o banco local. Usado como `onInit` do `SQLiteProvider`.
@@ -65,6 +65,12 @@ export async function migrarSeNecessario(db: SQLiteDatabase): Promise<void> {
       );
     `);
     versao = 3;
+  }
+
+  if (versao === 3) {
+    // Para o corte de 90 min: sem interação desde então, a sessão termina aqui.
+    await db.execAsync("ALTER TABLE sessoes ADD COLUMN ultima_interacao TEXT;");
+    versao = 4;
   }
 
   await db.execAsync(`PRAGMA user_version = ${VERSAO_ATUAL}`);

@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { CampoItensColados } from "@/components/campo-itens-colados";
+import { SeletorMeta } from "@/components/seletor-meta";
 import { SeletorPasso } from "@/components/seletor-passo";
 import {
   criarTrilha,
@@ -25,6 +26,7 @@ export default function NovaTrilha() {
   const db = useSQLiteContext();
   const [nome, setNome] = useState("");
   const [frequencia, setFrequencia] = useState(FREQUENCIA_PADRAO);
+  const [meta, setMeta] = useState<number | null>(null);
   const [texto, setTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export default function NovaTrilha() {
     setSalvando(true);
     setErro(null);
     try {
-      await criarTrilha(db, nome, itens, frequencia);
+      await criarTrilha(db, nome, itens, frequencia, meta);
       router.back();
     } catch {
       setErro("Não foi possível salvar a trilha. Tente de novo.");
@@ -74,6 +76,10 @@ export default function NovaTrilha() {
           descricaoMais="Aumentar frequência"
         />
 
+        <Text style={styles.rotulo}>Meta por sessão</Text>
+        <Text style={styles.dica}>Só um aviso: o cronômetro continua depois dela.</Text>
+        <SeletorMeta minutos={meta} onMudar={setMeta} />
+
         <CampoItensColados texto={texto} onMudarTexto={setTexto} itens={itens} />
 
         {erro && <Text style={styles.erro}>{erro}</Text>}
@@ -104,6 +110,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 15,
     fontWeight: "600",
+  },
+  dica: {
+    color: "#666",
   },
   campo: {
     borderWidth: 1,

@@ -4,6 +4,7 @@ import {
   arquivarTrilha,
   criarTrilha,
   definirFrequencia,
+  definirMetaMinutos,
   reativarTrilha,
   renomearTrilha,
 } from "../trilhas";
@@ -66,6 +67,20 @@ describe("criarTrilha", () => {
     expect(chamadas[0].params).toMatchObject({ $frequencia: 5 });
   });
 
+  it("grava a meta escolhida, ou nenhuma", async () => {
+    const { db, chamadas } = bancoFalso();
+    await criarTrilha(db, "Inglês", ["Lição 1"], 3, 20);
+    await criarTrilha(db, "Pós", ["Aula 1"]);
+    expect(chamadas[0].params).toMatchObject({ $meta: 20 });
+    expect(chamadas[2].params).toMatchObject({ $meta: null });
+  });
+
+  it("recusa meta fora de 5 a 120", async () => {
+    const { db, chamadas } = bancoFalso();
+    await expect(criarTrilha(db, "Inglês", ["Lição 1"], 3, 125)).rejects.toThrow("meta");
+    expect(chamadas).toHaveLength(0);
+  });
+
   it("recusa frequência fora de 1 a 7", async () => {
     const { db, chamadas } = bancoFalso();
     await expect(criarTrilha(db, "Inglês", ["Lição 1"], 0)).rejects.toThrow("frequência");
@@ -110,5 +125,20 @@ describe("arquivar e reativar", () => {
       { $id: "trilha-1", $status: "ativa" },
     ]);
     expect(chamadas.every((c) => c.sql.startsWith("UPDATE trilhas SET status"))).toBe(true);
+  });
+});
+
+describe("definirMetaMinutos", () => {
+  it.each([null, 5, 120])("grava %p", async (minutos) => {
+    const { db, chamadas } = bancoFalso();
+    await definirMetaMinutos(db, "trilha-1", minutos);
+    expect(chamadas[0].sql).toContain("SET meta_minutos = $minutos");
+    expect(chamadas[0].params).toEqual({ $id: "trilha-1", $minutos: minutos });
+  });
+
+  it.each([0, 3, 125, 12.5])("recusa %p", async (minutos) => {
+    const { db, chamadas } = bancoFalso();
+    await expect(definirMetaMinutos(db, "trilha-1", minutos)).rejects.toThrow("meta");
+    expect(chamadas).toHaveLength(0);
   });
 });

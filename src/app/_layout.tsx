@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { migrarSeNecessario } from "@/db/migracoes";
+import { useVigiaDaSessao } from "@/hooks/use-vigia-da-sessao";
 
 function Carregando() {
   return (
@@ -11,6 +12,12 @@ function Carregando() {
       <ActivityIndicator size="large" />
     </View>
   );
+}
+
+/** Aplica o corte de 90 min e as respostas às notificações; precisa do banco. */
+function VigiaDaSessao() {
+  useVigiaDaSessao();
+  return null;
 }
 
 export default function RootLayout() {
@@ -31,6 +38,7 @@ export default function RootLayout() {
           <Stack.Screen name="trilhas/[id]/index" options={{ title: "Trilha" }} />
           <Stack.Screen name="trilhas/[id]/adicionar" options={{ title: "Adicionar itens" }} />
         </Stack>
+        <VigiaDaSessao />
       </SQLiteProvider>
     </Suspense>
   );
