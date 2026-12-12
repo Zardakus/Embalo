@@ -3,12 +3,17 @@ import { AndroidImportance } from "expo-notifications";
 import { Platform } from "react-native";
 
 import { prazoDoCorte, type RespostaCorte } from "@/dominio/corte";
+import { PREFIXOS_LEMBRETE } from "@/dominio/lembretes";
 import { formatarHora, instanteDaMeta } from "@/dominio/sessao";
 
 const CANAL = "sessao";
 const CATEGORIA_CORTE = "corte";
 const ACAO_SIM = "sim";
 const ACAO_NAO = "nao";
+/** Lembretes diários: canal próprio, para o usuário poder ajustá-los no Android à parte. */
+export const CANAL_LEMBRETES = "lembretes";
+export const CATEGORIA_LEMBRETE = "lembrete";
+const ACAO_COMECAR = "comecar";
 /** Identificadores fixos: só há uma sessão aberta, então agendar de novo substitui o aviso anterior. */
 const ID_META = "meta";
 const ID_CORTE = "corte";
@@ -21,14 +26,24 @@ export type SessaoParaAvisos = {
   metaMinutos: number | null;
 };
 
-/** O que o usuário fez com um aviso: tocou nele ou num dos botões de "Ainda estudando?". */
-export type RespostaAviso = {
-  /** Identifica a resposta, para não tratar a mesma duas vezes. */
-  chave: string;
-  aviso: "meta" | "corte";
-  sessaoId: string | null;
-  resposta: RespostaCorte;
-};
+/** O que o usuário fez com um aviso: tocou nele ou num dos botões. */
+export type RespostaAviso =
+  | {
+      /** Identifica a resposta, para não tratar a mesma duas vezes. */
+      chave: string;
+      aviso: "meta" | "corte";
+      sessaoId: string | null;
+      /** Botão de "Ainda estudando?"; `null` ao tocar no corpo. */
+      resposta: RespostaCorte;
+    }
+  | {
+      chave: string;
+      aviso: "lembrete";
+      /** Tocou em "Começar 5 min" (e não no corpo da notificação). */
+      comecar: boolean;
+      /** A trilha que o lembrete mostrava. */
+      trilhaId: string | null;
+    };
 
 /** Os avisos são um extra: uma falha neles nunca pode atrapalhar a sessão. */
 function semFalhar<A extends unknown[]>(
@@ -43,8 +58,7 @@ function semFalhar<A extends unknown[]>(
   };
 }
 
-/** Chamado uma vez na abertura do app. O canal precisa existir antes do pedido de permissão. */
-export const configurarNotificacoes = semFalhar(async () => {
+const configurar = semFalhar(async () => {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -59,12 +73,32 @@ export const configurarNotificacoes = semFalhar(async () => {
       importance: AndroidImportance.HIGH,
     });
   }
-  // Os dois botões abrem o app, que trata a resposta em primeiro plano: não há tarefa em segundo plano.
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync(CANAL_LEMBRETES, {
+      name: "Lembretes diários",
+      importance: AndroidImportance.HIGH,
+    });
+  }
+  // Os botões abrem o app, que trata a resposta em primeiro plano: não há tarefa em segundo plano.
   await Notifications.setNotificationCategoryAsync(CATEGORIA_CORTE, [
     { identifier: ACAO_SIM, buttonTitle: "Sim", options: { opensAppToForeground: true } },
     { identifier: ACAO_NAO, buttonTitle: "Não, encerrar", options: { opensAppToForeground: true } },
   ]);
+  await Notifications.setNotificationCategoryAsync(CATEGORIA_LEMBRETE, [
+    { identifier: ACAO_COMECAR, buttonTitle: "Começar 5 min", options: { opensAppToForeground: true } },
+  ]);
 });
+
+let configuracao: Promise<void> | null = null;
+
+/**
+ * Handler, canais e categorias, feitos uma vez na abertura do app; as chamadas seguintes
+ * esperam a mesma configuração. Os canais precisam existir antes de agendar e de pedir permissão.
+ */
+export function configurarNotificacoes(): Promise<void> {
+  configuracao ??= configurar();
+  return configuracao;
+}
 
 async function tirarAviso(id: string): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(id);
@@ -132,6 +166,15 @@ export async function permissaoPendente(): Promise<boolean> {
   }
 }
 
+/** As notificações estão permitidas. */
+export async function notificacoesPermitidas(): Promise<boolean> {
+  try {
+    return (await Notifications.getPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
 /** Mostra o pedido do sistema. Devolve se ficou permitido. */
 export async function pedirPermissao(): Promise<boolean> {
   try {
@@ -142,14 +185,24 @@ export async function pedirPermissao(): Promise<boolean> {
   }
 }
 
+const textoOuNulo = (valor: unknown) => (typeof valor === "string" ? valor : null);
+
 function lerResposta({ notification, actionIdentifier }: Notifications.NotificationResponse): RespostaAviso | null {
   const { identifier, content } = notification.request;
+  const chave = `${identifier}|${notification.date}|${actionIdentifier}`;
+  if (PREFIXOS_LEMBRETE.some((prefixo) => identifier.startsWith(prefixo))) {
+    return {
+      chave,
+      aviso: "lembrete",
+      comecar: actionIdentifier === ACAO_COMECAR,
+      trilhaId: textoOuNulo(content.data?.trilhaId),
+    };
+  }
   if (identifier !== ID_META && identifier !== ID_CORTE) return null;
-  const sessaoId = content.data?.sessaoId;
   return {
-    chave: `${identifier}|${notification.date}|${actionIdentifier}`,
+    chave,
     aviso: identifier,
-    sessaoId: typeof sessaoId === "string" ? sessaoId : null,
+    sessaoId: textoOuNulo(content.data?.sessaoId),
     resposta:
       actionIdentifier === ACAO_SIM ? "sim" : actionIdentifier === ACAO_NAO ? "nao" : null,
   };

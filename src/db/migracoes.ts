@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const VERSAO_ATUAL = 4;
+const VERSAO_ATUAL = 5;
 
 /**
  * Cria ou atualiza o banco local. Usado como `onInit` do `SQLiteProvider`.
@@ -71,6 +71,22 @@ export async function migrarSeNecessario(db: SQLiteDatabase): Promise<void> {
     // Para o corte de 90 min: sem interação desde então, a sessão termina aqui.
     await db.execAsync("ALTER TABLE sessoes ADD COLUMN ultima_interacao TEXT;");
     versao = 4;
+  }
+
+  if (versao === 4) {
+    // Ajustes dos lembretes diários: uma linha só. Horários em "HH:MM";
+    // horarios_por_dia é um JSON com 7 horários (segunda a domingo) ou nulo.
+    await db.execAsync(`
+      CREATE TABLE lembretes (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        ativo INTEGER NOT NULL DEFAULT 0,
+        horario_padrao TEXT NOT NULL,
+        horarios_por_dia TEXT,
+        ultima_chance_ativa INTEGER NOT NULL DEFAULT 0,
+        ultima_chance_horario TEXT NOT NULL
+      );
+    `);
+    versao = 5;
   }
 
   await db.execAsync(`PRAGMA user_version = ${VERSAO_ATUAL}`);
