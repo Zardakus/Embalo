@@ -43,6 +43,15 @@ export async function metaSemanalAtual(
   return metaVigente(await carregarMetas(db), inicioDaSemana(diaDeEstudo(agora)));
 }
 
+/** Se o usuário já escolheu uma meta semanal alguma vez (senão vale a meta padrão). */
+export async function metaSemanalDefinida(db: SQLiteDatabase): Promise<boolean> {
+  const linha = await db.getFirstAsync<{ semanaInicio: string }>(
+    "SELECT semana_inicio AS semanaInicio FROM historico_meta_semanal LIMIT 1",
+    [],
+  );
+  return linha !== null;
+}
+
 /** Define a meta a partir da semana atual; semanas anteriores mantêm a meta que tinham. */
 export async function definirMetaSemanal(
   db: SQLiteDatabase,

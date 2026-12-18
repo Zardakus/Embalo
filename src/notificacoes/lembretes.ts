@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import type { SQLiteDatabase } from "expo-sqlite";
 
+import { lerConta } from "@/db/conta";
 import { lerDadosDoPlano } from "@/db/estudo";
 import { lerAjustesLembretes } from "@/db/lembretes";
 import { sessaoEmAndamento } from "@/db/sessoes";
@@ -32,7 +33,8 @@ async function tirarMostrados(): Promise<void> {
 async function reagendar(db: SQLiteDatabase): Promise<void> {
   await configurarNotificacoes();
   const agora = new Date();
-  const [ajustes, permissao, estudo, aberta] = await Promise.all([
+  const [conta, ajustes, permissao, estudo, aberta] = await Promise.all([
+    lerConta(db),
     lerAjustesLembretes(db),
     Notifications.getPermissionsAsync(),
     lerDadosDoPlano(db),
@@ -40,6 +42,11 @@ async function reagendar(db: SQLiteDatabase): Promise<void> {
   ]);
 
   await cancelarAgendados();
+  // Sem conta logada, nada de lembrete: quem saiu não quer ser chamado a estudar.
+  if (!conta?.ativa) {
+    await tirarMostrados();
+    return;
+  }
   if (aberta !== null || estudouNoDia(estudo.sessoes, diaDeEstudo(agora))) {
     await tirarMostrados();
   }
@@ -67,8 +74,9 @@ async function reagendar(db: SQLiteDatabase): Promise<void> {
 let fila: Promise<void> = Promise.resolve();
 
 /**
- * Refaz os lembretes dos próximos dias com o estado atual: ajustes, permissão, trilhas e
- * sessões. Chamado ao abrir o app, ao abrir/encerrar/descartar sessão e ao mudar os ajustes.
+ * Refaz os lembretes dos próximos dias com o estado atual: conta, ajustes, permissão,
+ * trilhas e sessões. Chamado ao abrir o app, ao abrir/encerrar/descartar sessão, ao mudar
+ * os ajustes e ao sair da conta.
  * Uma chamada por vez, e nunca falha: os lembretes são um extra.
  */
 export function reagendarLembretes(db: SQLiteDatabase): Promise<void> {

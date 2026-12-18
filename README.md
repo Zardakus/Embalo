@@ -25,6 +25,22 @@ Instale o APK pelo link ou QR code que o build mostra no fim. Depois, rode `npx 
 
 O development build é um app separado do Expo Go, com banco próprio: as trilhas criadas no Expo Go não aparecem nele.
 
+### Supabase (login e nuvem)
+
+O app só abre depois de entrar com Google ou com um link enviado por e-mail. Para isso, ele precisa de um projeto no [Supabase](https://supabase.com):
+
+1. Crie o projeto (o plano grátis serve).
+2. Copie `.env.example` para `.env.local` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (painel → **Project Settings → API**). O `.env.local` não vai para o git. Reinicie o `expo start` depois de mudar.
+3. Rode as migrações de `supabase/migrations/` em ordem no **SQL Editor** do painel. Elas criam as tabelas com RLS por usuário.
+4. **Volta do login:** em **Authentication → URL Configuration**, adicione `embalo://**` em **Redirect URLs**. O link do e-mail e o Google devolvem o usuário ao app por esse endereço.
+5. **Login por e-mail:** funciona com os modelos padrão do Supabase, que mandam um link de acesso (em inglês). O link precisa ser aberto no mesmo celular em que foi pedido. Para personalizar o e-mail, o Supabase exige um SMTP próprio (veja abaixo).
+6. **Login com Google:**
+   - No [Google Cloud Console](https://console.cloud.google.com), configure a tela de consentimento OAuth.
+   - Crie um cliente OAuth do tipo **Aplicativo da Web**, com a URI de redirecionamento `https://SEU-PROJETO.supabase.co/auth/v1/callback`.
+   - Cole o Client ID e o Client Secret em **Authentication → Sign In / Providers → Google** no Supabase.
+
+O e-mail embutido do Supabase envia poucos e-mails por hora e não deixa editar os modelos. Antes de publicar, configure um SMTP próprio (**Authentication → Emails → SMTP Settings**) e traduza os modelos **Magic link or OTP** e **Confirm sign up**.
+
 ### Testar o corte sem esperar 90 minutos
 
 Em desenvolvimento, `EXPO_PUBLIC_CORTE_MINUTOS` encurta o prazo sem interação. Crie (ou edite) o `.env.local`, que não vai para o git:

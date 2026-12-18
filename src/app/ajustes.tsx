@@ -1,6 +1,7 @@
 import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
 import {
+  Alert,
   AppState,
   Linking,
   Pressable,
@@ -12,10 +13,13 @@ import {
 } from "react-native";
 
 import { CampoHorario } from "@/components/campo-horario";
+import { confirmar } from "@/components/confirmar";
 import { SeletorPasso } from "@/components/seletor-passo";
 import { definirMetaSemanal, metaSemanalAtual } from "@/db/consistencia";
 import { lerAjustesLembretes, salvarAjustesLembretes } from "@/db/lembretes";
+import { sessaoEmAndamento } from "@/db/sessoes";
 import { validarAjustes, type AjustesLembretes, type Horario } from "@/dominio/lembretes";
+import { useConta } from "@/hooks/use-conta";
 import { notificacoesPermitidas, pedirPermissao } from "@/notificacoes/avisos-da-sessao";
 import { reagendarLembretes } from "@/notificacoes/lembretes";
 
@@ -25,6 +29,8 @@ const DIAS_DA_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sába
 
 export default function Ajustes() {
   const db = useSQLiteContext();
+  const { conta, sair } = useConta();
+  const [saindo, setSaindo] = useState(false);
   const [meta, setMeta] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [lembretes, setLembretes] = useState<AjustesLembretes | null>(null);
@@ -106,6 +112,27 @@ export default function Ajustes() {
     setPermitido(permissao);
     setNegou(!permissao);
     if (permissao) await salvarLembretes({ ...atuais, ativo: true });
+  }
+
+  async function sairDaConta() {
+    if ((await sessaoEmAndamento(db)) !== null) {
+      Alert.alert("Sessão em andamento", "Encerre a sessão antes de sair da conta.");
+      return;
+    }
+    const sim = await confirmar({
+      titulo: "Sair da conta?",
+      mensagem:
+        "Seus dados continuam neste aparelho e os lembretes param. Para entrar de novo, é preciso internet.",
+      acao: "Sair",
+    });
+    if (!sim) return;
+    setSaindo(true);
+    try {
+      await sair();
+    } catch {
+      setSaindo(false);
+      Alert.alert("Não foi possível sair", "Tente de novo.");
+    }
   }
 
   function mudarHorarioDoDia(indice: number, horario: Horario) {
@@ -214,6 +241,17 @@ export default function Ajustes() {
         </>
       )}
       {erroLembretes && <Text style={styles.erro}>{erroLembretes}</Text>}
+
+      <Text style={[styles.titulo, styles.secao]}>Conta</Text>
+      {conta?.email && <Text style={styles.explicacao}>Entrou como {conta.email}</Text>}
+      <Pressable
+        accessibilityRole="button"
+        onPress={sairDaConta}
+        disabled={saindo}
+        style={({ pressed }) => [styles.botaoSair, (pressed || saindo) && styles.pressionado]}
+      >
+        <Text style={styles.botaoSairTexto}>Sair da conta</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -280,5 +318,21 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     fontSize: 16,
     color: "#208AEF",
+  },
+  botaoSair: {
+    minHeight: 48,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#C62828",
+  },
+  botaoSairTexto: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#C62828",
+  },
+  pressionado: {
+    opacity: 0.6,
   },
 });
