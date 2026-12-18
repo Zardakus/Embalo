@@ -1,11 +1,11 @@
 import { Link, router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { confirmarArquivar } from "@/components/confirmar";
 import { ResumoSemana } from "@/components/resumo-semana";
-import { carregarConsistencia } from "@/db/consistencia";
+import { carregarConsistencia, metaSemanalDefinida } from "@/db/consistencia";
 import { carregarProximoEstudo, type SituacaoEstudo } from "@/db/estudo";
 import { iniciarSessao, sessaoEmAndamento, type SessaoAberta } from "@/db/sessoes";
 import { arquivarTrilha } from "@/db/trilhas";
@@ -24,6 +24,8 @@ export default function Inicio() {
   const db = useSQLiteContext();
   const [estado, setEstado] = useState<Estado | null>(null);
   const [iniciando, setIniciando] = useState(false);
+  /** Leva aos primeiros passos uma vez só; quem volta de lá vê o convite para criar a trilha. */
+  const levouAosPrimeirosPassos = useRef(false);
 
   const carregar = useCallback(async (): Promise<Estado> => {
     const [situacao, sessao, consistencia] = await Promise.all([
@@ -37,13 +39,25 @@ export default function Inicio() {
   useFocusEffect(
     useCallback(() => {
       let ativo = true;
-      carregar().then((carregado) => {
-        if (ativo) setEstado(carregado);
+      carregar().then(async (carregado) => {
+        if (!ativo) return;
+        setEstado(carregado);
+        // Primeiro acesso: sem trilha nenhuma e sem meta escolhida.
+        const { situacao } = carregado;
+        if (
+          !levouAosPrimeirosPassos.current &&
+          situacao.tipo === "sem-trilha" &&
+          !situacao.temArquivadas &&
+          !(await metaSemanalDefinida(db))
+        ) {
+          levouAosPrimeirosPassos.current = true;
+          if (ativo) router.push("/primeiros-passos");
+        }
       });
       return () => {
         ativo = false;
       };
-    }, [carregar]),
+    }, [carregar, db]),
   );
 
   // Um corte ou uma resposta à notificação muda a sessão sem passar por esta tela.

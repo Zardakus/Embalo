@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-import { definirMetaSemanal } from "../consistencia";
+import { definirMetaSemanal, metaSemanalDefinida } from "../consistencia";
 
 function bancoFalso() {
   const escritas: { sql: string; params: Record<string, unknown> }[] = [];
@@ -37,5 +37,21 @@ describe("definirMetaSemanal", () => {
     const { db, escritas } = bancoFalso();
     await expect(definirMetaSemanal(db, meta)).rejects.toThrow("1 a 7");
     expect(escritas).toHaveLength(0);
+  });
+});
+
+describe("metaSemanalDefinida", () => {
+  function bancoComMetas(linha: { semanaInicio: string } | null) {
+    return { getFirstAsync: async () => linha } as unknown as SQLiteDatabase;
+  }
+
+  it("sem nenhuma meta escolhida, ainda não foi definida", async () => {
+    await expect(metaSemanalDefinida(bancoComMetas(null))).resolves.toBe(false);
+  });
+
+  it("com uma meta no histórico, já foi definida", async () => {
+    await expect(
+      metaSemanalDefinida(bancoComMetas({ semanaInicio: "2026-11-30" })),
+    ).resolves.toBe(true);
   });
 });
